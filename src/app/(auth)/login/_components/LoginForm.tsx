@@ -1,17 +1,29 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
 import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Eye, EyeOff } from "lucide-react";
+import { signIn } from "next-auth/react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+
+interface LoginFormData {
+  email: string;
+  password: string;
+}
 
 function LoginForm() {
-  const [formData, setFormData] = useState({
+  const router = useRouter();
+
+  const [formData, setFormData] = useState<LoginFormData>({
     email: "",
     password: "",
   });
 
   const [showPassword, setShowPassword] = useState(false);
   const [focusedField, setFocusedField] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -21,12 +33,31 @@ function LoginForm() {
     }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    console.log("Login Data:", formData);
+    try {
+      setIsLoading(true);
+
+      const res = await signIn("credentials", {
+        email: formData.email,
+        password: formData.password,
+        redirect: false,
+      });
+
+      if (res?.error) {
+        throw new Error(res.error);
+      }
+
+      toast.success("Login Successfully!");
+      router.push("/"); // Redirect to homepage
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const isFieldFilled = (fieldName: keyof typeof formData) => {
+  const isFieldFilled = (fieldName: keyof LoginFormData) => {
     return formData[fieldName] !== "";
   };
 
@@ -36,16 +67,12 @@ function LoginForm() {
         <div className="bg-white rounded-2xl shadow-xl p-8">
           {/* Header */}
           <div className="text-center mb-8">
-            <h1 className="text-3xl font-bold text-gray-800 mb-2">
-              Welcome Back
-            </h1>
-            <p className="text-gray-600 text-sm">
-              Login to your account
-            </p>
+            <h1 className="text-3xl font-bold text-black mb-2">Welcome Back</h1>
+            <p className="text-gray-800 text-sm">Login to your account</p>
           </div>
 
           {/* Form */}
-          <div className="space-y-6">
+          <form className="space-y-6" onSubmit={handleSubmit}>
             {/* Email */}
             <div className="relative">
               <input
@@ -55,13 +82,13 @@ function LoginForm() {
                 onChange={handleInputChange}
                 onFocus={() => setFocusedField("email")}
                 onBlur={() => setFocusedField(null)}
-                className="w-full h-[48px] px-4 text-gray-800 bg-transparent border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:outline-none transition-all duration-200"
+                className="w-full h-[48px] px-4 text-gray-900 bg-transparent border-2 border-gray-300 rounded-lg focus:border-black focus:outline-none transition-all duration-200"
                 required
               />
               <label
                 className={`absolute left-3 px-1 bg-white transition-all duration-200 pointer-events-none ${
                   focusedField === "email" || isFieldFilled("email")
-                    ? "-top-2.5 text-xs text-blue-500"
+                    ? "-top-2.5 text-xs text-black"
                     : "top-3 text-base text-gray-500"
                 }`}
               >
@@ -78,13 +105,13 @@ function LoginForm() {
                 onChange={handleInputChange}
                 onFocus={() => setFocusedField("password")}
                 onBlur={() => setFocusedField(null)}
-                className="w-full h-[48px] px-4 pr-12 text-gray-800 bg-transparent border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:outline-none transition-all duration-200"
+                className="w-full h-[48px] px-4 text-gray-900 bg-transparent border-2 border-gray-300 rounded-lg focus:border-black focus:outline-none transition-all duration-200"
                 required
               />
               <label
                 className={`absolute left-3 px-1 bg-white transition-all duration-200 pointer-events-none ${
                   focusedField === "password" || isFieldFilled("password")
-                    ? "-top-2.5 text-xs text-blue-500"
+                    ? "-top-2.5 text-xs text-black"
                     : "top-3 text-base text-gray-500"
                 }`}
               >
@@ -94,7 +121,7 @@ function LoginForm() {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-black hover:text-gray-700"
               >
                 {showPassword ? (
                   <EyeOff className="w-5 h-5" />
@@ -107,8 +134,8 @@ function LoginForm() {
             {/* Forgot password */}
             <div className="text-right -mt-2">
               <a
-                href="#"
-                className="text-sm text-blue-600 hover:text-blue-700 font-medium"
+                href="/forgot-password"
+                className="text-sm text-black hover:underline font-medium"
               >
                 Forgot Password?
               </a>
@@ -117,20 +144,20 @@ function LoginForm() {
             {/* Submit */}
             <Button
               type="submit"
-              onClick={handleSubmit}
-              className="w-full h-[48px] bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition-colors duration-200 text-base"
+              disabled={isLoading}
+              className="w-full h-[48px] bg-black hover:bg-gray-900 text-white font-medium rounded-lg transition-colors duration-200 text-base"
             >
-              Login
+              {isLoading ? "Logging in..." : "Login"}
             </Button>
-          </div>
+          </form>
 
           {/* Footer */}
           <div className="mt-6 text-center">
-            <p className="text-gray-600 text-sm">
+            <p className="text-gray-800 text-sm">
               Don’t have an account?{" "}
               <a
-                href="#"
-                className="text-blue-600 hover:text-blue-700 font-medium"
+                href="/signup"
+                className="text-black hover:underline font-medium"
               >
                 Sign Up
               </a>

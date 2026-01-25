@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextAuthOptions } from "next-auth";
 import { JWT } from "next-auth/jwt";
 import CredentialsProvider from "next-auth/providers/credentials";
@@ -22,7 +23,7 @@ export const authOptions: NextAuthOptions = {
 
         try {
           const res = await fetch(
-            `${process.env.NEXT_PUBLIC_BACKEND_API_URL}/user/signin`,
+            `${process.env.NEXT_PUBLIC_BACKEND_API_URL}/auth/login`,
             {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -40,30 +41,25 @@ export const authOptions: NextAuthOptions = {
             throw new Error(response?.message || "Login failed");
           }
 
-          // Safely get user object
-          const user = response.data?.user || response.data;
+          const user = response.user;
           if (!user) throw new Error("User data not found");
 
-          if (user.role !== "admin") {
-            throw new Error("Only non-admin users can access this page");
-          }
-
-          // Access token could be inside response.data or response.accessToken
-          const accessToken = response.data?.accessToken || response.accessToken || null;
+          // Optional: admin check
+          // if (user.role !== "admin") {
+          //   throw new Error("Only admin users can access this page");
+          // }
 
           return {
-            id: user._id,
-            name: user.name,
+            id: user.id,
+            name: user.username, // backend e username ache
             email: user.email,
-            phoneNumber: user.phoneNumber || null,
             role: user.role,
-            profileImage: user.profileImage || null,
-            accessToken,
+            accessToken: response.accessToken,
+            refreshToken: response.refreshToken,
           };
         } catch (error) {
           console.error("Authentication error:", error);
-          const message =
-            error instanceof Error ? error.message : "Authentication failed";
+          const message = error instanceof Error ? error.message : "Authentication failed";
           throw new Error(message);
         }
       },
@@ -71,30 +67,27 @@ export const authOptions: NextAuthOptions = {
   ],
 
   callbacks: {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     async jwt({ token, user }: { token: JWT; user?: any }) {
+      // user thakle initial login e token update hobe
       if (user) {
         token.id = user.id;
         token.name = user.name;
         token.email = user.email;
-        token.phoneNumber = user.phoneNumber;
         token.role = user.role;
-        token.profileImage = user.profileImage;
         token.accessToken = user.accessToken;
+        token.refreshToken = user.refreshToken;
       }
       return token;
     },
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     async session({ session, token }: { session: any; token: JWT }) {
       session.user = {
         id: token.id,
         name: token.name,
         email: token.email,
-        phoneNumber: token.phoneNumber,
         role: token.role,
-        profileImage: token.profileImage,
         accessToken: token.accessToken,
+        refreshToken: token.refreshToken,
       };
       return session;
     },

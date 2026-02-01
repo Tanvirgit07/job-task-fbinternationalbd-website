@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import {
   LayoutDashboard,
+  List,
   LogOut,
   Menu,
   X,
@@ -16,9 +17,9 @@ import { useState } from "react";
 const navigation = [
   { name: "Dashboard", href: "/", icon: LayoutDashboard },
   {
-    name: "Products Management",
-    href: "/requested-product",
-    icon: LayoutDashboard,
+    name: "ORS Reports List",
+    href: "/ors-reports",
+    icon: List,
   },
 ];
 

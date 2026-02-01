@@ -3,6 +3,9 @@
 import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Eye, EyeOff } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
+import { useSession } from "next-auth/react";
+import { toast } from "sonner"; // optional toast
 
 function ResetPasswordForm() {
   const [formData, setFormData] = useState({
@@ -14,6 +17,9 @@ function ResetPasswordForm() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [focusedField, setFocusedField] = useState<string | null>(null);
 
+  const session = useSession();
+  const TOKEN = session?.data?.user?.accessToken;
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData((prev) => ({
@@ -22,19 +28,57 @@ function ResetPasswordForm() {
     }));
   };
 
+  const isFieldFilled = (fieldName: keyof typeof formData) => {
+    return formData[fieldName] !== "";
+  };
+
+  // Reset Password mutation
+  const resetPassMutation = useMutation({
+    mutationFn: async () => {
+      if (!TOKEN) throw new Error("Invalid session. Please login again.");
+      if (!formData.password) throw new Error("Password is required.");
+
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_BACKEND_API_URL}/auth/reset-password`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${TOKEN}`,
+          },
+          body: JSON.stringify({
+            token: TOKEN,
+            newPassword: formData.password,
+          }),
+        }
+      );
+
+      const data = await res.json();
+
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || "Failed to reset password");
+      }
+
+      return data;
+    },
+    onSuccess: (data) => {
+      toast.success(data.message || "Password reset successfully");
+      setFormData({ password: "", confirmPassword: "" });
+    },
+    onError: (error) => {
+      toast.error(error?.message || "Something went wrong");
+    },
+  });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
     if (formData.password !== formData.confirmPassword) {
-      alert("Passwords do not match");
+      toast.error("Passwords do not match");
       return;
     }
 
-    console.log("Reset Password:", formData.password);
-  };
-
-  const isFieldFilled = (fieldName: keyof typeof formData) => {
-    return formData[fieldName] !== "";
+    resetPassMutation.mutate();
   };
 
   return (
@@ -52,7 +96,7 @@ function ResetPasswordForm() {
           </div>
 
           {/* Form */}
-          <div className="space-y-6">
+          <form className="space-y-6" onSubmit={handleSubmit}>
             {/* New Password */}
             <div className="relative">
               <input
@@ -62,13 +106,13 @@ function ResetPasswordForm() {
                 onChange={handleInputChange}
                 onFocus={() => setFocusedField("password")}
                 onBlur={() => setFocusedField(null)}
-                className="w-full h-[48px] px-4 pr-12 text-gray-800 bg-transparent border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:outline-none transition-all duration-200"
+                className="w-full h-[48px] px-4 pr-12 text-gray-800 bg-transparent border-2 border-gray-300 rounded-lg focus:border-black focus:outline-none transition-all duration-200"
                 required
               />
               <label
                 className={`absolute left-3 px-1 bg-white transition-all duration-200 pointer-events-none ${
                   focusedField === "password" || isFieldFilled("password")
-                    ? "-top-2.5 text-xs text-blue-500"
+                    ? "-top-2.5 text-xs text-black"
                     : "top-3 text-base text-gray-500"
                 }`}
               >
@@ -97,14 +141,14 @@ function ResetPasswordForm() {
                 onChange={handleInputChange}
                 onFocus={() => setFocusedField("confirmPassword")}
                 onBlur={() => setFocusedField(null)}
-                className="w-full h-[48px] px-4 pr-12 text-gray-800 bg-transparent border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:outline-none transition-all duration-200"
+                className="w-full h-[48px] px-4 pr-12 text-gray-800 bg-transparent border-2 border-gray-300 rounded-lg focus:border-black focus:outline-none transition-all duration-200"
                 required
               />
               <label
                 className={`absolute left-3 px-1 bg-white transition-all duration-200 pointer-events-none ${
                   focusedField === "confirmPassword" ||
                   isFieldFilled("confirmPassword")
-                    ? "-top-2.5 text-xs text-blue-500"
+                    ? "-top-2.5 text-xs text-black"
                     : "top-3 text-base text-gray-500"
                 }`}
               >
@@ -113,9 +157,7 @@ function ResetPasswordForm() {
 
               <button
                 type="button"
-                onClick={() =>
-                  setShowConfirmPassword(!showConfirmPassword)
-                }
+                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                 className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
               >
                 {showConfirmPassword ? (
@@ -129,12 +171,12 @@ function ResetPasswordForm() {
             {/* Submit */}
             <Button
               type="submit"
-              onClick={handleSubmit}
-              className="w-full h-[48px] bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition-colors duration-200 text-base"
+              className="w-full h-[48px] bg-black hover:bg-gray-800 text-white font-medium rounded-lg transition-colors duration-200 text-base"
+              disabled={resetPassMutation.isPending}
             >
-              Reset Password
+              {resetPassMutation.isPending ? "Resetting..." : "Reset Password"}
             </Button>
-          </div>
+          </form>
 
           {/* Footer */}
           <div className="mt-6 text-center">
@@ -142,7 +184,7 @@ function ResetPasswordForm() {
               Password updated?{" "}
               <a
                 href="#"
-                className="text-blue-600 hover:text-blue-700 font-medium"
+                className="text-black hover:text-gray-800 font-medium"
               >
                 Back to Login
               </a>
